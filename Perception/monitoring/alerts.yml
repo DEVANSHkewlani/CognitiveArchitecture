@@ -1,0 +1,45 @@
+groups:
+  - name: database
+    rules:
+      - alert: PostgresConnectionPoolHigh
+        expr: >
+          (db_pool_active_connections /
+           db_pool_max_connections) > 0.90
+        for: 10s
+        labels:
+          severity: critical
+          entity_id: "db:postgres-primary"
+          event_type: connection_pool_exhausted
+        annotations:
+          summary: "Postgres connection pool > 90%"
+
+      - alert: PostgresLockWaitHigh
+        expr: pg_locks_count{mode="ExclusiveLock",granted="false"} > 5
+        for: 10s
+        labels:
+          severity: warning
+          entity_id: "db:postgres-primary"
+          event_type: lock_wait_high
+
+  - name: services
+    rules:
+      - alert: AuthServiceHighErrorRate
+        expr: >
+          rate(http_requests_total{status=~"5.."}[1m]) /
+          rate(http_requests_total[1m]) > 0.10
+        for: 10s
+        labels:
+          severity: warning
+          entity_id: "svc:auth-service"
+          event_type: high_error_rate
+
+      - alert: AuthServiceHighLatency
+        expr: >
+          histogram_quantile(0.99,
+            rate(http_request_duration_seconds_bucket[1m])
+          ) > 0.500
+        for: 10s
+        labels:
+          severity: warning
+          entity_id: "svc:auth-service"
+          event_type: high_p99_latency
